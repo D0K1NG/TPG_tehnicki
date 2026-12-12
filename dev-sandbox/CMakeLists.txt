@@ -9,6 +9,7 @@ add_executable(${PROJECT_NAME}
     Src/main.c
     Src/crc.c
     Src/cobs.c
+    Src/frame.c
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE Inc/)

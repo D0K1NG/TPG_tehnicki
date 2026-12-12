@@ -5,13 +5,14 @@
 
 #include "crc.h"
 #include "cobs.h"
+#include "frame.h"
 
 #define ARRAY_SIZE(x) sizeof(x)/sizeof(x[0])
 
 #define TELEMETRY_PAYLOAD_SIZE  6u
 #define MAX_FRAME_SIZE          256u
 
-enum telemetry_type {
+static enum telemetry_type {
     TELEMETRY_ALL_ZEROS = 0,
     TELEMETRY_ALL_ONES,
     TELEMETRY_MIXED1,
