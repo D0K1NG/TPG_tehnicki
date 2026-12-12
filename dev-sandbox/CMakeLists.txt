@@ -8,6 +8,7 @@ project(${PROJECT_NAME} LANGUAGES C)
 add_executable(${PROJECT_NAME}
     Src/main.c
     Src/crc.c
+    Src/cobs.c
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE Inc/)

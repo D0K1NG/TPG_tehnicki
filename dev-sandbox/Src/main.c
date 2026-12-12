@@ -4,13 +4,14 @@
 #include <string.h>
 
 #include "crc.h"
+#include "cobs.h"
 
 #define ARRAY_SIZE(x) sizeof(x)/sizeof(x[0])
 
 #define TELEMETRY_PAYLOAD_SIZE  6u
 #define MAX_FRAME_SIZE          256u
 
-static enum telemetry_type {
+enum telemetry_type {
     TELEMETRY_ALL_ZEROS = 0,
     TELEMETRY_ALL_ONES,
     TELEMETRY_MIXED1,
@@ -87,6 +88,10 @@ int main(void)
     printf("******\tCRC test START\t******\n");
     test_crc(telemetry_examples[TELEMETRY_MIXED2], TELEMETRY_PAYLOAD_SIZE);
     printf("******\t CRC test END \t******\n\n");
+
+    printf("******\tCOBS test START\t******\n");
+    test_cobs(telemetry_examples, TELEMETRY_NUMBER_OF_EXAMPLES, TELEMETRY_PAYLOAD_SIZE);
+    printf("******\t COBS test END \t******\n\n");
 
     return 0;
 }
