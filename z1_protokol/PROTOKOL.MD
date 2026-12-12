@@ -1,7 +1,7 @@
 
 # Format okvira
 
-Najvažnija stvar u procesu "packet framing" je odrediti jednoznačan način za prepoznavanje početka odnosno kraja okvira te sam se odlučio za primjenu COBS (engl. *consistent overhead bytes stuffing*) algoritma. Kraj svakog okvira označava se sa bajtom nula (`0x00`) te se slični bajtovi uklanjaju iz ostatka okvira [[izvor]((https://en.wikipedia.org/wiki/Mathematics_of_cyclic_redundancy_checks#Formulation))].
+Najvažnija stvar u procesu "packet framing" je odrediti jednoznačan način za prepoznavanje početka odnosno kraja okvira te sam se odlučio za primjenu COBS (engl. *consistent overhead bytes stuffing*) algoritma. Kraj svakog okvira označava se sa bajtom nula (`0x00`) te se slični bajtovi uklanjaju iz ostatka okvira [[COBS](https://en.wikipedia.org/wiki/Consistent_Overhead_Byte_Stuffing)].
 
 Formati okvira:
 ```text
@@ -12,13 +12,13 @@ frame format B:  [0x00 1 B] [COBS 1 B] [(PAYLOAD)] [CLASS + CRC-12: 2 B] [0x00 1
 | Klasa | Oznaka klase | Payload u redovnom prometu | Format | Trošak uokviravanja |
 |---|---:|---:|---|---:|
 | Telemetrija | `00` | 6 B | format A | 4 B |
-| Konfiguracija | `0x01` | 4–12 B | format B | 5 B |
-| Dijagnostički blok | `0x02` | 0–192 B | format B | 5 B |
+| Konfiguracija | `01` | 4–12 B | format B | 5 B |
+| Dijagnostički blok | `10` | 0–192 B | format B | 5 B |
 
 Bolji pogled na bajtove bloka [CLASS + CRC-12]:
 ```text
-Byte 1: [1 (fixed) | CRC: 5 bits | CLASS: 2 bits]
-Byte 2: [1 (fixed) | CRC: 7 bits]
+Byte 1: [1 (fixed) bit | CLASS: 2 bits |  CRC: 5 bits ]
+Byte 2: [          CRC: 7 bits         | 1 (fixed) bit]
 ```
 
 Kako bi se izbjegla pojava `0x00` bajta u krajnjim slučajevima gdje je $CRC=0$, postavlja se po jedan fiksni tj. bit koji je uvijek 1.
@@ -27,7 +27,7 @@ Završni `0x00` označava kraj okvira, a prijamnik duljinu payloada dobiva COBS 
 
 # Checksum i izračun
 
-Za detekciju pogrešaka u prijenosu koristi se CRC (engl. *cyclic redundancy check*) koji se pohranjuje u polje `CHECKSUM`.
+Za detekciju pogrešaka (*checksum*) u prijenosu podataka koristi se CRC (engl. *cyclic redundancy check*).
 
 Generatorski polinom CRC-a odabire se prema sljedećim zahtjevima.
 
@@ -36,7 +36,7 @@ Generatorski polinom CRC-a odabire se prema sljedećim zahtjevima.
 - Detektiraju se sve dvobitne pogreške.
 - Detektiraju se sve pogreške u nizu (engl. *burst errors*) duljine do 8 bitova.
 
-Neka je $G(x)$ generatorski polinom, $T(x)$ poslani okvir s CRC-om, $R(x)$ primljeni okvir, a $E(x)$ polinom pogreške. Svi su polinomi nad poljem $\mathrm{GF}(2)$. Prijamnik detektira pogrešku kada je ostatak pri dijeljenju primljenog okvira generatorskim polinomom različit od nule [[izvor](https://en.wikipedia.org/wiki/Mathematics_of_cyclic_redundancy_checks#Formulation)]:
+Neka je $G(x)$ generatorski polinom, $T(x)$ poslani okvir s CRC-om, $R(x)$ primljeni okvir, a $E(x)$ polinom pogreške. Svi su polinomi nad poljem $\mathrm{GF}(2)$. Prijamnik detektira pogrešku kada je ostatak pri dijeljenju primljenog okvira generatorskim polinomom različit od nule [[Mathematics of cyclic redundancy checks](https://en.wikipedia.org/wiki/Mathematics_of_cyclic_redundancy_checks#Formulation)]:
 
 $$
 R(x) \bmod (G(x)) \ne 0
