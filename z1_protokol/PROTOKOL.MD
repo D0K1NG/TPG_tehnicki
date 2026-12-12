@@ -1,0 +1,97 @@
+
+# Format okvira
+
+Najvažnija stvar u procesu "packet framing" je odrediti jednoznačan način za prepoznavanje početka odnosno kraja okvira te sam se odlučio za primjenu COBS (engl. *consistent overhead bytes stuffing*) algoritma. Kraj svakog okvira označava se sa bajtom nula (`0x00`) te se slični bajtovi uklanjaju iz ostatka okvira [[izvor]((https://en.wikipedia.org/wiki/Mathematics_of_cyclic_redundancy_checks#Formulation))].
+
+Formati okvira:
+```text
+frame format A:             [COBS 1 B] [(PAYLOAD)] [CLASS + CRC-12: 2 B] [0x00 1 B]
+frame format B:  [0x00 1 B] [COBS 1 B] [(PAYLOAD)] [CLASS + CRC-12: 2 B] [0x00 1 B]
+```
+
+| Klasa | Oznaka klase | Payload u redovnom prometu | Format | Trošak uokviravanja |
+|---|---:|---:|---|---:|
+| Telemetrija | `00` | 6 B | format A | 4 B |
+| Konfiguracija | `0x01` | 4–12 B | format B | 5 B |
+| Dijagnostički blok | `0x02` | 0–192 B | format B | 5 B |
+
+Bolji pogled na bajtove bloka [CLASS + CRC-12]:
+```text
+Byte 1: [1 (fixed) | CRC: 5 bits | CLASS: 2 bits]
+Byte 2: [1 (fixed) | CRC: 7 bits]
+```
+
+Kako bi se izbjegla pojava `0x00` bajta u krajnjim slučajevima gdje je $CRC=0$, postavlja se po jedan fiksni tj. bit koji je uvijek 1.
+
+Završni `0x00` označava kraj okvira, a prijamnik duljinu payloada dobiva COBS dekodiranjem.
+
+# Checksum i izračun
+
+Za detekciju pogrešaka u prijenosu koristi se CRC (engl. *cyclic redundancy check*) koji se pohranjuje u polje `CHECKSUM`.
+
+Generatorski polinom CRC-a odabire se prema sljedećim zahtjevima.
+
+- Najveća duljina okvira obuhvaćenog CRC provjerom, uključujući kontrolne bitove, iznosi $N = 256\,\mathrm{B}$.
+- Detektiraju se sve jednobitne pogreške.
+- Detektiraju se sve dvobitne pogreške.
+- Detektiraju se sve pogreške u nizu (engl. *burst errors*) duljine do 8 bitova.
+
+Neka je $G(x)$ generatorski polinom, $T(x)$ poslani okvir s CRC-om, $R(x)$ primljeni okvir, a $E(x)$ polinom pogreške. Svi su polinomi nad poljem $\mathrm{GF}(2)$. Prijamnik detektira pogrešku kada je ostatak pri dijeljenju primljenog okvira generatorskim polinomom različit od nule [[izvor](https://en.wikipedia.org/wiki/Mathematics_of_cyclic_redundancy_checks#Formulation)]:
+
+$$
+R(x) \bmod (G(x)) \ne 0
+$$
+
+Uvrštavanjem izraza $R(x) = T(x) + E(x)$ uvjet poprima oblik
+
+$$
+\bigl(T(x) \bmod (G(x)) + E(x) \bmod (G(x))\bigr) \bmod (G(x)) \ne 0
+$$
+
+Budući da za ispravno formirani okvir vrijedi $T(x) \bmod (G(x)) = 0$, uvjet se svodi na
+
+$$
+E(x) \bmod (G(x)) \ne 0
+$$
+
+### Detekcija jednobitnih pogrešaka
+Jednobitna pogreška modelira se polinomom $E(x) = x^i$, gdje je $i$ položaj promijenjenog bita.
+
+Da bi uvjet $E(x) \bmod (G(x)) \ne 0$ vrijedio za svaku jednobitnu pogrešku, dovoljno je da $G(x)$ zadovoljava dva uvjeta.
+
+1. Stupanj $r$ generatorskog polinoma iznosi barem jedan ($r \geq 1$).
+2. Slobodni član polinoma jednak je jedinici ($G(0) = 1$).
+
+### Detekcija dvobitnih pogrešaka
+Dvobitna pogreška na položajima modelira se polinomom $E(x) = x^i + x^j = x^i \bigl(x^{j-i} + 1\bigr);  i < j$ gdje je razmak između promijenjenih bitova iznosi $d = j-i$.
+
+Izdvajamo izraz $x^i$ za 1-bitne greške.
+
+
+Najmanji $d$ za koji je polinom $x^d + 1$ djeljiv polinomom $G(x)$ upravo definira i njegov red. Primitivni polinomi stupnja $r$ imaju najveći mogući red od svih polinoma istog stupnja te se njihov red računa kao $e = 2^r - 1$.
+
+U okviru od $8N$ bitova najveći je mogući razmak dvaju bita $8N - 1$. Za detekciju svih dvobitnih pogrešaka red plinoma G(x) mora zadovoljiti $e \geq 8N$ pa se stupanj određuje kao:
+
+$$
+\begin{aligned}
+r_{\min} &= \left\lceil \log_{2}(8N + 1) \right\rceil
+         &= \left\lceil \log_{2}(8 \cdot 256 + 1) \right\rceil
+         &= 12
+\end{aligned}
+$$
+
+### Detekcija pogrešaka u nizu
+Pogreška u nizu modelira se polinomom $E(x) = x^i B(x)$. Faktor $x^i$ određuje položaj početka niza. Duljina $L$ obuhvaća sve bitne pozicije od prvog do posljednjeg promijenjenog bita. Zato za polinom $B(x)$ vrijedi $\deg B(x) = L - 1$.
+
+Izdvajamo izraz $x^i$ za 1-bitne greške.
+
+Detekcija pogreške u nizu duljine $L$ zajamčena je ako $G(x)$ zadovoljava dva uvjeta.
+
+1. Stupanj polinoma zadovoljava $r \geq L$ pa je ostatak pri dijeljenju nenultog polinoma $B(x)$ polinomom $G(x)$ jednak samom $B(x)$.
+2. Slobodni član polinoma jednak je jedinici ($G(0) = 1$).
+
+## Izbor polinoma
+
+S obzirom na prethodne izračune, odabran je polinom koji ispunjava sve uvjete [[Koopmanova tablica CRC polinoma](https://users.ece.cmu.edu/~koopman/crc/)]: 
+
+CRC-12 `0x130F`, $G(x) = x^{12} + x^9 + x^8 + x^3 + x^2 + x + 1$, `0x987` u Koopmanovoj notaciji.
