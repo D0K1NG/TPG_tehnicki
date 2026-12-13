@@ -2,14 +2,13 @@
 #define FRAME_H
 
 #include <stdint.h>
-#include <stdbool.h>
-#include <stdlib.h>
+#include <stddef.h>
 
-enum frame_class {
+typedef enum {
     CLASS_TELEMETRY = 0,
     CLASS_CONFIG,
     CLASS_BLOCK
-};
+} class_t;
 
 typedef enum {
     WIRE_OK = 0,        /* okvir primljen i provjera ispravna */

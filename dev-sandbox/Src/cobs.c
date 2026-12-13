@@ -8,7 +8,9 @@
 size_t cobs_encode(const void* data, size_t length, uint8_t* buffer)
 {
     if (!data || !buffer)
+    {
         return 0;
+    }
 
 	uint8_t* write_ptr = buffer + 1;        // Initialized to buffer[1]
 	uint8_t* block_code_slot = buffer;      // Initialized to buffer[0], always points to last seen 0x00
@@ -93,9 +95,9 @@ size_t cobs_decode(const uint8_t *buffer, size_t length, void *data)
 	return (size_t)(read_ptr - (uint8_t*)data);
 }
 
-static int print_hex_val(uint8_t* val, size_t val_size)
+static void print_hex_val(uint8_t* val, size_t val_size)
 {
-    for (int i = 0; i < val_size; i++)
+    for (size_t i = 0; i < val_size; i++)
     {
         printf("%02x ", val[i]);
     }
@@ -103,9 +105,9 @@ static int print_hex_val(uint8_t* val, size_t val_size)
 
 bool test_cobs(uint8_t* payload_examples, size_t num_of_examples, size_t payload_size)
 {
-    int failed_tests = 0;
+    size_t failed_tests = 0;
 
-    for (int i = 0; i < num_of_examples; i++)
+    for (size_t i = 0; i < num_of_examples; i++)
     {
         uint8_t* payload = &(payload_examples[i]);
         uint8_t buffer[MAX_FRAME_SIZE] = {0};
@@ -115,7 +117,7 @@ bool test_cobs(uint8_t* payload_examples, size_t num_of_examples, size_t payload
         if (!buffer_encoded_len)
         {
             ++failed_tests;
-            printf("FAIL [test %d]: failed to encode!\n", i);
+            printf("FAIL [test %zu]: failed to encode!\n", i);
             continue;
         }
 
@@ -125,18 +127,18 @@ bool test_cobs(uint8_t* payload_examples, size_t num_of_examples, size_t payload
         if (!buffer_decoded_len || buffer_decoded_len != payload_size)
         {
             ++failed_tests;
-            printf("FAIL [test %d]: failed to decode!\n", i);
+            printf("FAIL [test %zu]: failed to decode!\n", i);
             continue;
         }
 
         if (memcmp(decoded_payload, payload, payload_size) != 0 )
         {
             ++failed_tests;
-            printf("FAIL [test %d]: decoded_payload != payload!\n", i);
+            printf("FAIL [test %zu]: decoded_payload != payload!\n", i);
             continue;
         }
 
-        printf("PASS [test %d]:\n", i);
+        printf("PASS [test %zu]:\n", i);
         printf("payload: ");
         print_hex_val(payload, payload_size);
         printf("\nencoded: ");

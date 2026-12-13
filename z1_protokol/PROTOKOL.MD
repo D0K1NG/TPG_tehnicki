@@ -110,3 +110,60 @@ Broj bajtova do ponovne sinkronizacije računam od početka prvog cjelovitog, is
 Ako se ispravan promet nastavi bez novih smetnji, prijamnik može izgubiti najviše jedan ispravan okvir. U najgorem slučaju nakon izgubljenog telemetrijskog uzorka slijedi najveći dijagnostički blok. Do isporuke prvog cjelovitog ispravnog okvira tada prođe najviše **10 + (192 + 5) = 207 B**.
 
 Izostavljanjem početnog graničnika u formatu A skraćujem prijenos uzorka s 1,050 ms na 0,955 ms pri 115200 bit/s i 11 bita po bajtu. Time ostaje oko 45 µs za početak prijenosa ako cijeli okvir mora biti poslan unutar 1 ms od akvizicije.
+
+# Harness - ispis
+
+== 1. Trosak uokviravanja po okviru (budzet: <= 5 B) ==
+   sve sto nije payload: zaglavlje, oznaka klase, provjera, escape,
+   delimiter... Mjeri se za cetiri sadrzaja, jer escape sheme ovise
+   o podacima. Brojevi su bajtovi uokviravanja.
+
+   payload   uzorak    0x00      0xFF      spec      sud
+     6 B      4 B       4 B       4 B       4 B      OK
+    12 B      5 B       5 B       5 B       5 B      OK
+    36 B      5 B       5 B       5 B       5 B      OK
+   192 B      5 B       5 B       5 B       5 B      OK
+
+   Budzet je 5 B po okviru, neovisno o sadrzaju. Ako tvoj format
+   negdje potrosi 6 B, ne prolazi — ma koliko to bilo rijetko.
+
+== 2. Ostale klase (round-trip mora proci, budzet isto) ==
+   klasa 1,   0 B : OK, uokviravanje 5 B
+   klasa 2,   0 B : OK, uokviravanje 5 B
+   klasa 1,   4 B : OK, uokviravanje 5 B
+   klasa 2,   4 B : OK, uokviravanje 5 B
+   klasa 1,   8 B : OK, uokviravanje 5 B
+   klasa 2,   8 B : OK, uokviravanje 5 B
+   klasa 1,  12 B : OK, uokviravanje 5 B
+   klasa 2,  12 B : OK, uokviravanje 5 B
+   klasa 1, 192 B : OK, uokviravanje 5 B
+   klasa 2, 192 B : OK, uokviravanje 5 B
+
+== 3. Kapacitet veze na 115200 8E1 (informatvno) ==
+   11 bita po bajtu -> 10472.7 B/s sirovog UART-a
+   jedan uzorak: 6 B payloada + 4 B uokviravanja = 10 B
+   50 Hz -> 500 B/s = 4.77 % kanala; ostatak je rezerva
+   (kanala ima 20-ak puta vise nego sto treba — budzet iz
+   zahtjeva 2 nije o kapacitetu, nego o tome koliko je okvir dugacak.)
+
+== 4. Neotkrivene jednobitne greske (okvir 36 B payloada) ==
+   okvir 41 B = 328 bitova; neotkrivenih: 0
+
+== 5. Neotkrivene dvobitne greske (20000 parova, seed 1) ==
+   neotkrivenih: 0 / 20000
+
+== 6. Resync: smece izmedju okvira ==
+   smece  1 B + 4 okvira -> dekodirano 4/4, odbaceno 1
+   smece  3 B + 4 okvira -> dekodirano 4/4, odbaceno 1
+   smece  7 B + 4 okvira -> dekodirano 4/4, odbaceno 1
+   smece 17 B + 4 okvira -> dekodirano 4/4, odbaceno 1
+   smece 40 B + 4 okvira -> dekodirano 4/4, odbaceno 1
+   ukupno nakon smeca: 20/20 okvira
+
+== 7. Fuzz: 100000 slucajnih bajtova, pa tri okvira ==
+   petlja se vratila; nakon 100k smeca dekodirano 3/3 okvira
+
+== 8. Encode u premali buffer mora vratiti 0 ==
+   wire_encode(12 B u 4 B buffera) = 0 (0, OK)
+
+== REZULTAT: OK ==

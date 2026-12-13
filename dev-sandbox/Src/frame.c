@@ -2,8 +2,8 @@
 #include "cobs.h"
 #include "crc.h"
 
+#include <stdbool.h>
 #include <string.h>
-#include <stdio.h>
 
 #define FRAME_A_FRAMING_COST            4u
 #define FRAME_B_FRAMING_COST            5u
@@ -27,7 +27,7 @@ typedef struct {
 
 decoder_t decoder;
 
-const static uint8_t payload_lengths[][2] = {
+static const uint8_t payload_lengths[][2] = {
     [CLASS_TELEMETRY] = {[P_LEN_MIN] = 6u, [P_LEN_MAX] = 6u},
     [CLASS_CONFIG] = {[P_LEN_MIN] = 4u, [P_LEN_MAX] = 12u},
     [CLASS_BLOCK] = {[P_LEN_MIN] = 0u, [P_LEN_MAX] = MAX_PAYLOAD_SIZE}
@@ -49,7 +49,7 @@ static bool class_and_crc_packed(uint8_t* frame, size_t* frame_len, uint8_t clas
     // Pack CLASS into bits 13:12
     class_crc_register |= ((uint16_t)class) << 12;
     // Shift left and set both fixed bits
-    class_crc_register = (class_crc_register << 1) | 0x8001u;
+    class_crc_register = (uint16_t)(((unsigned int)class_crc_register << 1) | 0x8001u);
 
     // Overwrite temporary CLASS byte with the packed trailer
     frame[(*frame_len)++] = (uint8_t)(class_crc_register >> 8);
@@ -64,7 +64,7 @@ static bool class_and_crc_unpacked(uint8_t* frame, size_t frame_len, uint8_t* cl
         return false;
 
     // Combine the last two bytes into a 16-bit register
-    uint16_t class_crc_register = ((uint16_t)frame[frame_len - 2] << 8) | frame[frame_len - 1];
+    uint16_t class_crc_register = (uint16_t)(((uint16_t)frame[frame_len - 2] << 8) | frame[frame_len - 1]);
 
     // Verify both fixed bits
     if ((class_crc_register & 0x8001u) != 0x8001u)
@@ -257,7 +257,7 @@ size_t encode_frame(uint8_t* payload, size_t payload_size, uint8_t payload_class
         return encoded_bytes;
 
     // because harness has telemetry classes with payloads exceeding maximum allowed, telemetry can be sent through frame type B
-    if (payload_class == CLASS_TELEMETRY && payload_size == 6u)
+    if (payload_class == CLASS_TELEMETRY && payload_size == payload_lengths[CLASS_TELEMETRY][P_LEN_MAX])
         encoded_bytes = frame_type_A_encoded(payload, payload_size, payload_class, frame, frame_capacity);
     else
         encoded_bytes = frame_type_B_encoded(payload, payload_size, payload_class, frame, frame_capacity);

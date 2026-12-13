@@ -2,7 +2,7 @@
 #define COBS_H
 
 #include <stdint.h>
-#include <stdlib.h>
+#include <stddef.h>
 #include <stdbool.h>
 
 #define COBS_APPEND_DELIMITER(buff, len)	((buff))[(len++)] = COBS_DELIMITER

@@ -1,7 +1,6 @@
-#include "crc.h"
-#include "cobs.h"
 #include "frame.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -38,7 +37,7 @@ int int_to_binary_str(uint8_t* val, size_t val_size, char *out, size_t out_len)
     for (size_t i = 0; i < val_size; i++)
     {
         uint8_t shift_register = val[val_size-1-i];
-        for (int j = 0; j < 8; j++)
+        for (size_t j = 0; j < 8; j++)
         {
             out[i*8+j] = (shift_register & 0x80) ? '1' : '0';
             shift_register <<= 1;
@@ -49,9 +48,9 @@ int int_to_binary_str(uint8_t* val, size_t val_size, char *out, size_t out_len)
     return 0;
 }
 
-int print_hex_val(uint8_t* val, size_t val_size)
+void print_hex_val(uint8_t* val, size_t val_size)
 {
-    for (int i = 0; i < val_size; i++)
+    for (size_t i = 0; i < val_size; i++)
     {
         printf("%02x ", val[i]);
     }
