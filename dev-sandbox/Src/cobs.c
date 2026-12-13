@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#define MAX_FRAME_SIZE          256u
+#define MAX_FRAME_SIZE          254u
 
 size_t cobs_encode(const void* data, size_t length, uint8_t* buffer)
 {
@@ -35,9 +35,25 @@ size_t cobs_encode(const void* data, size_t length, uint8_t* buffer)
 		}
 	}
 
-	*block_code_slot = block_code;          // Write final block code value
+	// A full block at the end leaves no reserved slot for another code.
+	if (block_code_slot != write_ptr)
+		*block_code_slot = block_code;
 	return (size_t)(write_ptr - buffer);
 }
+
+// bool is_cobs_valid(const uint8_t* buffer, size_t length)
+// {
+//     if (!buffer || !length)
+//         return false;
+
+//     for (size_t i = 0; i < length; i += buffer[i])
+//     {
+//         if (!buffer[i] || buffer[i] > length - i)
+//             return false;
+//     }
+
+//     return true;
+// }
 
 size_t cobs_decode(const uint8_t *buffer, size_t length, void *data)
 {

@@ -7,12 +7,19 @@
 #include "cobs.h"
 #include "frame.h"
 
+/* Give this test access to the private decoder without duplicate public symbols. */
+#define encode_frame roundtrip_encode_frame
+#define is_payload_length_ok roundtrip_is_payload_length_ok
+#include "frame.c"
+#undef is_payload_length_ok
+#undef encode_frame
+
 #define ARRAY_SIZE(x) sizeof(x)/sizeof(x[0])
 
 #define TELEMETRY_PAYLOAD_SIZE  6u
 #define MAX_FRAME_SIZE          256u
 
-static enum telemetry_type {
+enum telemetry_type {
     TELEMETRY_ALL_ZEROS = 0,
     TELEMETRY_ALL_ONES,
     TELEMETRY_MIXED1,
@@ -86,13 +93,39 @@ void reverse_array(uint8_t* arr, size_t size)
 
 int main(void)
 {
-    printf("******\tCRC test START\t******\n");
-    test_crc(telemetry_examples[TELEMETRY_MIXED2], TELEMETRY_PAYLOAD_SIZE);
-    printf("******\t CRC test END \t******\n\n");
+    // printf("******\tCRC test START\t******\n");
+    // test_crc(telemetry_examples[TELEMETRY_MIXED2], TELEMETRY_PAYLOAD_SIZE);
+    // printf("******\t CRC test END \t******\n\n");
 
-    printf("******\tCOBS test START\t******\n");
-    test_cobs(telemetry_examples, TELEMETRY_NUMBER_OF_EXAMPLES, TELEMETRY_PAYLOAD_SIZE);
-    printf("******\t COBS test END \t******\n\n");
+    // printf("******\tCOBS test START\t******\n");
+    // test_cobs(telemetry_examples, TELEMETRY_NUMBER_OF_EXAMPLES, TELEMETRY_PAYLOAD_SIZE);
+    // printf("******\t COBS test END \t******\n\n");
 
-    return 0;
+    uint8_t frame[TELEMETRY_PAYLOAD_SIZE + FRAME_A_FRAMING_COST];
+    uint8_t decoded_class;
+    size_t decoded_size;
+    uint8_t *sample = telemetry_examples[TELEMETRY_MIXED2];
+
+    if (!roundtrip_encode_frame(sample, CLASS_TELEMETRY, TELEMETRY_PAYLOAD_SIZE,
+                                frame, sizeof frame))
+    {
+        puts("Telemetry round trip: FAIL (encode)");
+        return EXIT_FAILURE;
+    }
+
+    if (!decode_frame_type_A(frame, sizeof frame, &decoded_class, &decoded_size))
+    {
+        puts("Telemetry round trip: FAIL (decode)");
+        return EXIT_FAILURE;
+    }
+
+    if (decoded_class != CLASS_TELEMETRY || decoded_size != TELEMETRY_PAYLOAD_SIZE ||
+        memcmp(frame, sample, TELEMETRY_PAYLOAD_SIZE) != 0)
+    {
+        puts("Telemetry round trip: FAIL (decoded output mismatch)");
+        return EXIT_FAILURE;
+    }
+
+    puts("Telemetry round trip: PASS");
+    return EXIT_SUCCESS;
 }

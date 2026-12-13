@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
+#define COBS_APPEND_DELIMITER(buff, len)	((buff))[(len++)] = COBS_DELIMITER
+#define COBS_FRAMING_COST(len) 				(2u + ((len) - 1u) / 254u)
+#define COBS_DELIMITER						0x00u
 
 /** COBS encode data to buffer
 	@param data Pointer to input data to encode
@@ -13,7 +16,6 @@
 	@return Encoded buffer length in bytes
 	@note Does not output with delimiter 0x00 byte
 */
-
 size_t cobs_encode(const void* data, size_t length, uint8_t* buffer);
 
 /** COBS decode data from buffer
