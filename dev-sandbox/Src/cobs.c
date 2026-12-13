@@ -1,12 +1,13 @@
 #include "cobs.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #define MAX_FRAME_SIZE          254u
 
 size_t cobs_encode(const void* data, size_t length, uint8_t* buffer)
 {
-    if (!data || !buffer || length < 2)
+    if (!data || !buffer)
         return 0;
 
 	uint8_t* write_ptr = buffer + 1;        // Initialized to buffer[1]
@@ -41,19 +42,19 @@ size_t cobs_encode(const void* data, size_t length, uint8_t* buffer)
 	return (size_t)(write_ptr - buffer);
 }
 
-// bool is_cobs_valid(const uint8_t* buffer, size_t length)
-// {
-//     if (!buffer || !length)
-//         return false;
+bool is_cobs_valid(const uint8_t* buffer, size_t length)
+{
+    if (!buffer || !length)
+        return false;
 
-//     for (size_t i = 0; i < length; i += buffer[i])
-//     {
-//         if (!buffer[i] || buffer[i] > length - i)
-//             return false;
-//     }
+    for (size_t i = 0; i < length; i += buffer[i])
+    {
+        if (!buffer[i] || buffer[i] > length - i)
+            return false;
+    }
 
-//     return true;
-// }
+    return true;
+}
 
 size_t cobs_decode(const uint8_t *buffer, size_t length, void *data)
 {
@@ -106,7 +107,7 @@ bool test_cobs(uint8_t* payload_examples, size_t num_of_examples, size_t payload
 
     for (int i = 0; i < num_of_examples; i++)
     {
-        uint8_t* payload = &payload_examples[i];
+        uint8_t* payload = &(payload_examples[i]);
         uint8_t buffer[MAX_FRAME_SIZE] = {0};
         uint8_t decoded_payload[payload_size];
 
@@ -135,7 +136,7 @@ bool test_cobs(uint8_t* payload_examples, size_t num_of_examples, size_t payload
             continue;
         }
 
-        printf("PASS [test %d]:\n");
+        printf("PASS [test %d]:\n", i);
         printf("payload: ");
         print_hex_val(payload, payload_size);
         printf("\nencoded: ");

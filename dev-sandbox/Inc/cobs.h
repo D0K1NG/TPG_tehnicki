@@ -18,6 +18,13 @@
 */
 size_t cobs_encode(const void* data, size_t length, uint8_t* buffer);
 
+/** COBS encode data to buffer
+	@param buffer Pointer to COBS encoded buffer
+	@param length number of bytes in buffer
+	@return True if COBS formating is correct
+*/
+bool is_cobs_valid(const uint8_t* buffer, size_t length);
+
 /** COBS decode data from buffer
 	@param buffer Pointer to encoded input bytes
 	@param length Number of bytes to decode

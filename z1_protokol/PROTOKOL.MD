@@ -95,3 +95,18 @@ Detekcija pogreške u nizu duljine $L$ zajamčena je ako $G(x)$ zadovoljava dva 
 S obzirom na prethodne izračune, odabran je polinom koji ispunjava sve uvjete [[Koopmanova tablica CRC polinoma](https://users.ece.cmu.edu/~koopman/crc/)]: 
 
 CRC-12 `0x130F`, $G(x) = x^{12} + x^9 + x^8 + x^3 + x^2 + x + 1$, `0x987` u Koopmanovoj notaciji.
+
+# Resynchronization
+
+Prijamnik se ponovno sinkronizira na prvom graničniku (`0x00`). Nakon obrade ili odbacivanja okvira poništava duljinu primljenog sadržaja. Uzastopne graničnike ignorira. Ako se prijamni međuspremnik prepuni, prijamnik odbacuje sve daljnje bajtove do prvog graničnika, a zatim prijavljuje `WIRE_OVERFLOW`.
+
+Broj bajtova do ponovne sinkronizacije računam od početka prvog cjelovitog, ispravnog okvira nakon prestanka smetnji. Dok smetnje traju, niz bajtova bez graničnika može biti proizvoljno dug.
+
+| Prvi okvir nakon smetnji | Do ponovne sinkronizacije | Posljedica |
+|---|---:|---|
+| A (telemetrija, 6 B) | 6 + 4 = **10 B** | Prijamnik može spojiti zaostale bajtove s uzorkom i izgubiti taj uzorak. Završni graničnik uspostavlja sinkronizaciju. |
+| B (svi ostali okviri) | **1 B** | Početni graničnik odvaja zaostale bajtove od novog okvira pa prijamnik može primiti cijeli okvir. |
+
+Ako se ispravan promet nastavi bez novih smetnji, prijamnik može izgubiti najviše jedan ispravan okvir. U najgorem slučaju nakon izgubljenog telemetrijskog uzorka slijedi najveći dijagnostički blok. Do isporuke prvog cjelovitog ispravnog okvira tada prođe najviše **10 + (192 + 5) = 207 B**.
+
+Izostavljanjem početnog graničnika u formatu A skraćujem prijenos uzorka s 1,050 ms na 0,955 ms pri 115200 bit/s i 11 bita po bajtu. Time ostaje oko 45 µs za početak prijenosa ako cijeli okvir mora biti poslan unutar 1 ms od akvizicije.

@@ -1,18 +1,11 @@
-#include <stdio.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
-
 #include "crc.h"
 #include "cobs.h"
 #include "frame.h"
 
-/* Give this test access to the private decoder without duplicate public symbols. */
-#define encode_frame roundtrip_encode_frame
-#define is_payload_length_ok roundtrip_is_payload_length_ok
-#include "frame.c"
-#undef is_payload_length_ok
-#undef encode_frame
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define ARRAY_SIZE(x) sizeof(x)/sizeof(x[0])
 
@@ -91,6 +84,38 @@ void reverse_array(uint8_t* arr, size_t size)
     }
 }
 
+typedef struct {
+    const uint8_t *expected_payload;
+    unsigned callbacks;
+    bool matches;
+} telemetry_delivery_t;
+
+static void check_telemetry(wire_status_t status, uint8_t cls,
+                            const uint8_t *payload, size_t len, void *user)
+{
+    telemetry_delivery_t *delivery = user;
+    ++delivery->callbacks;
+    delivery->matches = status == WIRE_OK && cls == CLASS_TELEMETRY &&
+                        payload && len == TELEMETRY_PAYLOAD_SIZE &&
+                        memcmp(payload, delivery->expected_payload, len) == 0;
+}
+
+static bool telemetry_delivered(const uint8_t *frame, size_t frame_len,
+                                const uint8_t *expected_payload)
+{
+    telemetry_delivery_t delivery = { .expected_payload = expected_payload };
+    decoder_reset(check_telemetry, &delivery);
+
+    for (size_t i = 0; i + 1 < frame_len; ++i)
+        decode_byte_stream(frame[i]);
+
+    bool arrived_early = delivery.callbacks != 0;
+    decode_byte_stream(frame[frame_len - 1]);
+    decoder_reset(NULL, NULL);
+
+    return !arrived_early && delivery.callbacks == 1 && delivery.matches;
+}
+
 int main(void)
 {
     // printf("******\tCRC test START\t******\n");
@@ -101,31 +126,25 @@ int main(void)
     // test_cobs(telemetry_examples, TELEMETRY_NUMBER_OF_EXAMPLES, TELEMETRY_PAYLOAD_SIZE);
     // printf("******\t COBS test END \t******\n\n");
 
-    uint8_t frame[TELEMETRY_PAYLOAD_SIZE + FRAME_A_FRAMING_COST];
-    uint8_t decoded_class;
-    size_t decoded_size;
+    const uint8_t known_frame[] = {
+        0x04, 0xFF, 0xF0, 0x05, 0x02, 0x08, 0x01, 0x85, 0xE7, 0x00
+    };
+    uint8_t frame[sizeof known_frame] = {0};
     uint8_t *sample = telemetry_examples[TELEMETRY_MIXED2];
 
-    if (!roundtrip_encode_frame(sample, CLASS_TELEMETRY, TELEMETRY_PAYLOAD_SIZE,
-                                frame, sizeof frame))
+    bool receive_ok = telemetry_delivered(known_frame, sizeof known_frame, sample);
+    puts(receive_ok ? "Telemetry fixture: PASS" : "Telemetry fixture: FAIL");
+
+    size_t frame_len = encode_frame(sample, TELEMETRY_PAYLOAD_SIZE, CLASS_TELEMETRY,
+                                    frame, sizeof frame);
+    if (frame_len == 0)
     {
         puts("Telemetry round trip: FAIL (encode)");
         return EXIT_FAILURE;
     }
 
-    if (!decode_frame_type_A(frame, sizeof frame, &decoded_class, &decoded_size))
-    {
-        puts("Telemetry round trip: FAIL (decode)");
-        return EXIT_FAILURE;
-    }
-
-    if (decoded_class != CLASS_TELEMETRY || decoded_size != TELEMETRY_PAYLOAD_SIZE ||
-        memcmp(frame, sample, TELEMETRY_PAYLOAD_SIZE) != 0)
-    {
-        puts("Telemetry round trip: FAIL (decoded output mismatch)");
-        return EXIT_FAILURE;
-    }
-
-    puts("Telemetry round trip: PASS");
-    return EXIT_SUCCESS;
+    bool round_trip_ok = telemetry_delivered(frame, frame_len, sample);
+    puts(round_trip_ok ? "Telemetry round trip: PASS"
+                       : "Telemetry round trip: FAIL (delivery)");
+    return receive_ok && round_trip_ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
