@@ -34,10 +34,11 @@ typedef enum {
     P_LEN_MAX
 } length_bounds_t;
 
+// decoder state takes up around 224 B of RAM
 typedef struct {
     uint8_t frame_buffer[MAX_FRAME_SIZE];
-    size_t frame_len;
     bool overflow;
+    size_t frame_len;
     wire_cb_t cb;
     void* user;
 } decoder_t;
