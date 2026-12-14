@@ -1,3 +1,5 @@
+# Zadatak 1 - Protokol
+
 # Format okvira
 ## Ograničenje troška uokviravanja
 Najveći dopušteni trošak uokviravanja iznosi `5 B`. U nekim slučajevima trošak mora biti manji. Pretpostavlja se da se vremensko ograničenje od `1 ms` odnosi samo na telemetriju jer se jedino ona uzorkuje. Pri brzini prijenosa od 115200 bit/s i postavci UART-a 8E1 svaki bajt na žici zauzima 11 bitova, pa za telemetriju najveći dopušteni trošak uokviravanja iznosi `4 B`.
@@ -164,7 +166,8 @@ $$
 \begin{aligned}
 r_{\min} &= \left\lceil \log_{2}(8N + 1) \right\rceil
          &= \left\lceil \log_{2}(8 \cdot 256 + 1) \right\rceil
-         &= 12
+         &= 11.0007
+         \approx 12
 \end{aligned}
 $$
 
@@ -178,12 +181,22 @@ Detekcija pogreške u nizu duljine $L$ zajamčena je ako $G(x)$ zadovoljava dva 
 
 ## Izbor polinoma
 
-Na temelju prethodnih izračuna odabran je polinom CRC-12 `0x130F`, koji ispunjava navedene uvjete. Polinom je $G(x) = x^{12} + x^9 + x^8 + x^3 + x^2 + x + 1$, a u Koopmanovoj notaciji označen je kao `0x987`. [CRC Summary Tables](https://users.ece.cmu.edu/~koopman/crc/)
+Za detekciju svih jednobitnih pogrešaka i svih pogrešaka u nizu duljine do 8 bitova dovoljan je generatorski polinom stupnja $r \geq 8$ sa slobodnim članom $G(0) = 1$. Najstroži uvjet proizlazi iz zahtjeva za detekciju svih dvobitnih pogrešaka u kodnoj riječi duljine do 256 B, prema kojem red polinoma mora zadovoljavati uvjet $e \geq 2048$.
+
+Na temelju prethodnih izračuna odabran je **primitivni generatorski polinom 12. stupnja**, čiji red iznosi $e = 2^{12} - 1 = 4095$, čime su zadovoljena sva tri uvjeta.
+
+Odabrani polinom CRC-12 `0x130F` tj. `0x987` u Koopmanovoj notaciji ([tablica CRC polinoma](https://users.ece.cmu.edu/~koopman/crc/)) glasi:
+
+$$
+G(x) = x^{12} + x^9 + x^8 + x^3 + x^2 + x + 1
+$$
 
 # Kompromisi
 
 ## 1. Pogreške koje mogu proći provjeru
-Granice okvira određuju se prema graničniku `0x00`. Ako zbog promjene bitova tijekom prijenosa neki bajt unutar okvira poprimi vrijednost `0x00`, prijamnik može protumačiti jedan nevažeći okvir kao dva valjana. Moguće je rješenje dodati bajt s duljinom okvira na početak okvira.
+Granice okvira određuju se prema graničniku `0x00`. Ako zbog promjene bitova tijekom prijenosa neki bajt unutar okvira poprimi vrijednost `0x00`, prijamnik može jedan oštećeni okvir protumačiti kao dva zasebna okvira. Budući da različite poruke mogu imati jednaku vrijednost CRC-a, postoji mogućnost da jedan ili oba nastala fragmenta uspješno prođu CRC provjeru. Time se gube prethodno dokazana jamstva detekcije pogrešaka jer ona pretpostavljaju očuvane granice okvira.
+
+Moguće rješenje je uvođenje dodatno zaštićenog polja duljine okvira koje bi prijamniku omogućilo neovisnu provjeru očekivanog položaja graničnika. Međutim, dodavanjem jednog bajta u postojeći format A vrijeme prijenosa telemetrijskog uzorka povećalo bi se s 0,955 ms na 1,050 ms, čime bi se prekoračio vremenski zahtjev od 1 ms, dok bi se u formatu B prekoračio dopušteni trošak uokviravanja od 5 B. Zbog navedenih ograničenja polje duljine izostavljeno je iz obaju formata uz prihvaćanje opisanog ograničenja detekcije pogrešaka.
 
 ## 2. Izostavljanje početnog graničnika
 Izostavljanjem početnog graničnika u formatu A skraćuje se vrijeme

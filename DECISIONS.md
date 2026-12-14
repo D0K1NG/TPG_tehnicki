@@ -19,11 +19,16 @@ Ispitni program šalje i telemetriju od 36 B te konfiguraciju od 0 B. Zato za sv
 ## 6. Izbacivanje polja duljine
 Izostavio sam polje duljine jer bi format B s njim imao 6 B troška uokviravanja, iznad dopuštenih 5 B. Prijamnik kraj okvira prepoznaje po 0x00, a duljinu payloada dobiva COBS dekodiranjem. Kompromis je da pogreška koja unutar okvira stvori 0x00 može prerano označiti kraj.
 
+# z2_review - odluke
 
-### Kompromis
+## 1. Zastavica `valid` pri kalibraciji
+Isprva sam razmatrao označiti nalaz o `calib_set()` i `calib_apply()` kao `BUG` jer `calib_apply()` postavlja zastavicu `valid` samo u lokalnoj kopiji kalibracijskih podataka. Prema ugovoru, parametri kalibracije učitavaju se pri pokretanju, a u kodu sam provjerio da `sensor_loop()` kalibrira svaki uspješno očitani uzorak neovisno o vrijednosti zastavice `valid`. Zato sam nalaz označio kao `NIJE BUG` jer je kopija parametara dovoljna za izračun.
 
-Izostavljanjem početnog graničnika u formatu A skraćuje se vrijeme
-prijenosa telemetrijskog uzorka s 1,050 ms na 0,955 ms, čime se
-zadovoljava vremenski zahtjev od 1 ms na slobodnom komunikacijskom
-kanalu. Cijena takvog pristupa je dulje vrijeme ponovne sinkronizacije
-i mogućnost gubitka jednog telemetrijskog uzorka nakon smetnji.
+# z3_istraga - odluke
+
+### 1. Otvaranje nove datoteke na računalu
+Razmotrio sam mogućnost da skripta pri otvaranju nove datoteke privremeno prestane čitati UART. U 200 ms pristigne 20 redaka, pa bi se prijamni međuspremnik mogao prepuniti ako za njih nema mjesta i kontrola toka nije aktivna. Ako skripta otvara novu datoteku nakon fiksnog broja redaka, pri 100 redaka u sekundi očekivao bih pravilne razmake između otvaranja. Zbog nepravilnih ispada toj sam hipotezi dao niži prioritet, ali bih je ponovno razmotrio ako se prekidi podudaraju s promjenama datoteka.
+
+### 2. Razlike između uređaja
+
+U početku sam posumnjao na razliku između dvaju mikrokontrolera jer su ispadi prijavljeni samo u jednoj hali. Kako su uređaji u zadatku opisani kao identični, prednost sam dao usporedbi skripti, postavki serijskog porta i ožičenja. Zamjenu uređaja između hala ostavio bih za kasnije jer zahtijeva odlazak na teren, a pokazala bi prati li problem uređaj ili ostaje u istoj hali.
